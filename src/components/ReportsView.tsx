@@ -12,9 +12,13 @@ import {
   Activity, 
   Layers,
   Gamepad,
-  Monitor
+  Monitor,
+  FileSpreadsheet,
+  FileText,
+  Loader2
 } from "lucide-react";
 import { formatCurrency } from "../utils/calculations";
+import { exportReportToExcel, exportReportToPdf } from "../utils/exportReports";
 
 interface ReportsViewProps {
   logs: LoggedSession[];
@@ -28,6 +32,13 @@ export default function ReportsView({ logs, expenses, shiftDate }: ReportsViewPr
   const [period, setPeriod] = useState<ReportPeriod>("today");
   const [customStart, setCustomStart] = useState<string>(shiftDate);
   const [customEnd, setCustomEnd] = useState<string>(shiftDate);
+  const [isExporting, setIsExporting] = useState<"excel" | "pdf" | null>(null);
+
+  const periodLabel =
+    period === "today" ? `اليوم (${shiftDate})` :
+    period === "month" ? `شهر ${shiftDate.substring(0, 7)}` :
+    period === "year" ? `سنة ${shiftDate.substring(0, 4)}` :
+    `من ${customStart} إلى ${customEnd}`;
 
   // Helper to match dates
   const isMatch = (itemShiftDate: string, itemTimestamp: number): boolean => {
@@ -139,6 +150,45 @@ export default function ReportsView({ logs, expenses, shiftDate }: ReportsViewPr
 
   const maxChartVal = Math.max(...chartData.map(d => Math.max(d.revenue, d.expenses)), 10);
 
+  const profitMarginPercent = grossRevenue > 0 ? Math.round((netProfit / grossRevenue) * 100) : 0;
+
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+    setIsExporting("excel");
+    try {
+      await exportReportToExcel({
+        periodLabel,
+        generatedAt: new Date().toLocaleString("ar-EG"),
+        totalPlayRevenue,
+        totalProductRevenue,
+        grossRevenue,
+        totalExpenses,
+        netProfit,
+        profitMarginPercent,
+        devices: sortedDevices,
+        products: sortedProducts
+      });
+    } catch (error) {
+      console.error("Excel export failed:", error);
+      alert("تعذّر تصدير ملف Excel، حاول مرة أخرى.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
+  const handleExportPdf = async () => {
+    if (isExporting) return;
+    setIsExporting("pdf");
+    try {
+      await exportReportToPdf("printable-report-template");
+    } catch (error) {
+      console.error("PDF export failed:", error);
+      alert("تعذّر تصدير ملف PDF، حاول مرة أخرى.");
+    } finally {
+      setIsExporting(null);
+    }
+  };
+
   return (
     <div className="space-y-6" id="reports-view">
       
@@ -190,6 +240,42 @@ export default function ReportsView({ logs, expenses, shiftDate }: ReportsViewPr
               />
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Export Toolbar */}
+      <div className="bg-white p-4 rounded-2xl shadow-xs border border-gray-100 flex flex-wrap items-center justify-between gap-3" dir="rtl">
+        <span className="text-xs font-bold text-gray-500 flex items-center gap-1.5">
+          <FileText className="w-4 h-4 text-gray-400" />
+          تصدير التقرير الحالي ({periodLabel})
+        </span>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={handleExportExcel}
+            disabled={isExporting !== null}
+            className="flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+          >
+            {isExporting === "excel" ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileSpreadsheet className="w-4 h-4" />
+            )}
+            تصدير Excel
+          </button>
+          <button
+            type="button"
+            onClick={handleExportPdf}
+            disabled={isExporting !== null}
+            className="flex items-center gap-1.5 bg-rose-600 hover:bg-rose-700 disabled:bg-rose-300 disabled:cursor-not-allowed text-white text-xs font-bold px-4 py-2 rounded-xl transition cursor-pointer"
+          >
+            {isExporting === "pdf" ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <FileText className="w-4 h-4" />
+            )}
+            تصدير PDF
+          </button>
         </div>
       </div>
 
@@ -383,6 +469,91 @@ export default function ReportsView({ logs, expenses, shiftDate }: ReportsViewPr
         ) : (
           <p className="text-center text-gray-400 text-xs py-8 border border-dashed rounded-xl">لم يتم بيع أي منتجات في هذه الفترة.</p>
         )}
+      </div>
+
+      {/* ============================================================ */}
+      {/* قالب الطباعة المخفي: يُستخدم فقط كمصدر لتصوير تقرير الـ PDF     */}
+      {/* موضوع خارج حدود الشاشة حتى لا يظهر للمستخدم أثناء الاستخدام العادي */}
+      {/* ============================================================ */}
+      <div
+        id="printable-report-template"
+        dir="rtl"
+        style={{ position: "fixed", top: 0, left: -99999, width: "800px", background: "#ffffff", padding: "40px", fontFamily: "Arial, sans-serif" }}
+      >
+        <div style={{ textAlign: "center", borderBottom: "3px solid #4f46e5", paddingBottom: "16px", marginBottom: "24px" }}>
+          <h1 style={{ fontSize: "26px", fontWeight: "bold", color: "#1e1b4b", margin: 0 }}>Mr.Gamer — تقرير مالي</h1>
+          <p style={{ fontSize: "13px", color: "#6b7280", marginTop: "8px" }}>الفترة: {periodLabel}</p>
+          <p style={{ fontSize: "11px", color: "#9ca3af", marginTop: "4px" }}>تاريخ الإصدار: {new Date().toLocaleString("ar-EG")}</p>
+        </div>
+
+        {/* Summary table */}
+        <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "28px", fontSize: "13px" }}>
+          <tbody>
+            {[
+              ["إيرادات الألعاب", formatCurrency(totalPlayRevenue)],
+              ["إيرادات المنتجات", formatCurrency(totalProductRevenue)],
+              ["إجمالي الدخل", formatCurrency(grossRevenue)],
+              ["إجمالي المصاريف والمشتريات", formatCurrency(totalExpenses)],
+              ["صافي الأرباح", formatCurrency(netProfit)],
+              ["نسبة الربح الإجمالية", `${profitMarginPercent}%`],
+            ].map(([label, value], i) => (
+              <tr key={i} style={{ background: i % 2 === 0 ? "#f9fafb" : "#ffffff" }}>
+                <td style={{ padding: "10px 14px", border: "1px solid #e5e7eb", fontWeight: "bold", color: "#374151" }}>{label}</td>
+                <td style={{ padding: "10px 14px", border: "1px solid #e5e7eb", color: "#111827", fontWeight: "bold" }}>{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        {/* Device performance table */}
+        <h2 style={{ fontSize: "16px", fontWeight: "bold", color: "#1e1b4b", marginBottom: "10px" }}>أداء الأجهزة</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "28px", fontSize: "12px" }}>
+          <thead>
+            <tr style={{ background: "#4f46e5", color: "#ffffff" }}>
+              <th style={{ padding: "8px 12px", border: "1px solid #4338ca", textAlign: "right" }}>الجهاز</th>
+              <th style={{ padding: "8px 12px", border: "1px solid #4338ca", textAlign: "right" }}>الوقت الملعوب (دقيقة)</th>
+              <th style={{ padding: "8px 12px", border: "1px solid #4338ca", textAlign: "right" }}>الإيراد</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedDevices.length > 0 ? sortedDevices.map((d, i) => (
+              <tr key={i} style={{ background: i % 2 === 0 ? "#f9fafb" : "#ffffff" }}>
+                <td style={{ padding: "8px 12px", border: "1px solid #e5e7eb" }}>{d.name}</td>
+                <td style={{ padding: "8px 12px", border: "1px solid #e5e7eb" }}>{Math.round(d.duration)}</td>
+                <td style={{ padding: "8px 12px", border: "1px solid #e5e7eb", fontWeight: "bold" }}>{formatCurrency(d.revenue)}</td>
+              </tr>
+            )) : (
+              <tr><td colSpan={3} style={{ padding: "12px", border: "1px solid #e5e7eb", textAlign: "center", color: "#9ca3af" }}>لا توجد بيانات لهذه الفترة</td></tr>
+            )}
+          </tbody>
+        </table>
+
+        {/* Top products table */}
+        <h2 style={{ fontSize: "16px", fontWeight: "bold", color: "#1e1b4b", marginBottom: "10px" }}>المنتجات الأكثر مبيعاً</h2>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
+          <thead>
+            <tr style={{ background: "#059669", color: "#ffffff" }}>
+              <th style={{ padding: "8px 12px", border: "1px solid #047857", textAlign: "right" }}>المنتج</th>
+              <th style={{ padding: "8px 12px", border: "1px solid #047857", textAlign: "right" }}>الكمية</th>
+              <th style={{ padding: "8px 12px", border: "1px solid #047857", textAlign: "right" }}>إجمالي المبيع</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sortedProducts.length > 0 ? sortedProducts.map((p, i) => (
+              <tr key={i} style={{ background: i % 2 === 0 ? "#f9fafb" : "#ffffff" }}>
+                <td style={{ padding: "8px 12px", border: "1px solid #e5e7eb" }}>{p.name}</td>
+                <td style={{ padding: "8px 12px", border: "1px solid #e5e7eb" }}>{p.qty}</td>
+                <td style={{ padding: "8px 12px", border: "1px solid #e5e7eb", fontWeight: "bold" }}>{formatCurrency(p.revenue)}</td>
+              </tr>
+            )) : (
+              <tr><td colSpan={3} style={{ padding: "12px", border: "1px solid #e5e7eb", textAlign: "center", color: "#9ca3af" }}>لا توجد بيانات لهذه الفترة</td></tr>
+            )}
+          </tbody>
+        </table>
+
+        <p style={{ textAlign: "center", fontSize: "10px", color: "#9ca3af", marginTop: "30px" }}>
+          تم إنشاء هذا التقرير تلقائياً بواسطة تطبيق Mr.Gamer
+        </p>
       </div>
     </div>
   );
