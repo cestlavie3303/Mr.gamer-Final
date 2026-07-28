@@ -119,6 +119,13 @@ export default function App() {
     setProducts(loaded.products);
     setExpenses(loaded.expenses);
     setLogs(loaded.logs);
+
+    // اتبع وضع النظام (ليلي/نهاري) تلقائياً طالما المستخدم لم يختر وضعاً يدوياً من قبل
+    const hasManualDarkModeChoice = localStorage.getItem("mrgamer_dark_mode_manual") === "1";
+    if (!hasManualDarkModeChoice && loaded.settings) {
+      const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+      loaded.settings = { ...loaded.settings, darkMode: systemPrefersDark };
+    }
     setSettings(loaded.settings);
     setShift(loaded.shift);
 
@@ -166,6 +173,25 @@ export default function App() {
       document.documentElement.classList.remove("dark");
     }
   }, [settings?.darkMode]);
+
+  // 2.6 Live-follow the device's system theme changes (only if the user hasn't manually overridden it)
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-color-scheme: dark)");
+    const handleSystemThemeChange = (e: MediaQueryListEvent) => {
+      const hasManualDarkModeChoice = localStorage.getItem("mrgamer_dark_mode_manual") === "1";
+      if (!hasManualDarkModeChoice) {
+        setSettings(prev => prev ? { ...prev, darkMode: e.matches } : prev);
+      }
+    };
+    mq.addEventListener("change", handleSystemThemeChange);
+    return () => mq.removeEventListener("change", handleSystemThemeChange);
+  }, []);
+
+  // 2.65 Instantly apply + persist a manual dark mode choice (bypasses the Settings "Save" button)
+  const handleToggleDarkMode = (value: boolean) => {
+    localStorage.setItem("mrgamer_dark_mode_manual", "1");
+    setSettings(prev => prev ? { ...prev, darkMode: value } : prev);
+  };
 
   // 2.7 Sync active devices to native Android foreground notification service
   useEffect(() => {

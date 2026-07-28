@@ -24,6 +24,7 @@ import { saveCustomDeviceSound, hasCustomDeviceSound, CUSTOM_SOUND_KEY } from ".
 interface SettingsViewProps {
   settings: Settings;
   onSaveSettings: (settings: Settings) => void;
+  onToggleDarkMode: (value: boolean) => void;
   fullState: any; // complete state to backup
   onImportState: (importedState: any) => void;
 }
@@ -31,6 +32,7 @@ interface SettingsViewProps {
 export default function SettingsView({
   settings,
   onSaveSettings,
+  onToggleDarkMode,
   fullState,
   onImportState,
 }: SettingsViewProps) {
@@ -270,7 +272,7 @@ export default function SettingsView({
                       onChange={(e) => setPs4OffersEnabled(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                    <div className="relative w-9 h-5 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
                     <span className="mr-2 text-xs font-bold text-gray-700 mr-2">تفعيل العرض</span>
                   </label>
                 </div>
@@ -342,7 +344,7 @@ export default function SettingsView({
                       onChange={(e) => setPcOffersEnabled(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-9 h-5 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
+                    <div className="relative w-9 h-5 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-teal-600"></div>
                     <span className="mr-2 text-xs font-bold text-gray-700 mr-2">تفعيل العرض</span>
                   </label>
                 </div>
@@ -504,10 +506,13 @@ export default function SettingsView({
                 <input
                   type="checkbox"
                   checked={darkMode}
-                  onChange={(e) => setDarkMode(e.target.checked)}
+                  onChange={(e) => {
+                    setDarkMode(e.target.checked);
+                    onToggleDarkMode(e.target.checked);
+                  }}
                   className="sr-only peer"
                 />
-                <div className="w-9 h-5 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
+                <div className="relative w-9 h-5 bg-gray-200 peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-indigo-600"></div>
               </label>
             </div>
           </div>
@@ -521,7 +526,7 @@ export default function SettingsView({
             )}
             <button
               type="submit"
-              className="bg-gray-900 hover:bg-gray-800 text-white font-bold text-xs px-6 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer ml-auto"
+              className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs px-6 py-2.5 rounded-xl transition flex items-center gap-1.5 cursor-pointer ml-auto"
             >
               <Save className="w-4 h-4" />
               حفظ أسعار الصالة والمنبه
